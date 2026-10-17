@@ -1,9 +1,4 @@
 [![CI](https://github.com/the-jodingo/infra-platform-project/actions/workflows/ci.yml/badge.svg)](https://github.com/the-jodingo/infra-platform-project/actions/workflows/ci.yml)
-[![Terraform](https://img.shields.io/badge/Terraform-AWS-7B42BC?logo=terraform&logoColor=white)](https://www.terraform.io/)
-[![Jenkins](https://img.shields.io/badge/CI-Jenkins-D24939?logo=jenkins&logoColor=white)](ci/Jenkinsfile)
-[![Kubernetes](https://img.shields.io/badge/Kubernetes-EKS-326CE5?logo=kubernetes&logoColor=white)](https://kubernetes.io/)
-[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 # Infra Platform Project
 
