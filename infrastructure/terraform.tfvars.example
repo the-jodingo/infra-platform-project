@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars (git-ignored).
+
+aws_region   = "us-east-1"
+project_name = "infra-platform"
+environment  = "dev"
+
+# Your public IP with /32, so only you can reach the Kubernetes API.
+# Find it with:  curl -s https://checkip.amazonaws.com
+cluster_admin_cidrs = ["203.0.113.10/32"]
+
+kubernetes_version  = "1.36"
+node_instance_types = ["t3.medium"]
+node_min_size       = 1
+node_desired_size   = 2
+node_max_size       = 3

@@ -1,0 +1,35 @@
+{{- if .Values.monitoring.prometheusRule.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "infra-platform.fullname" . }}
+  labels:
+    {{- include "infra-platform.labels" . | nindent 4 }}
+    release: {{ .Values.monitoring.serviceMonitor.releaseLabel }}
+spec:
+  groups:
+    - name: infra-platform
+      rules:
+        - alert: InfraPlatformHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{job="{{ include "infra-platform.fullname" . }}",status=~"5.."}[5m]))
+              / clamp_min(sum(rate(http_requests_total{job="{{ include "infra-platform.fullname" . }}"}[5m])), 1e-9) > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: More than 5% of requests fail
+        - alert: InfraPlatformPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}",container="app"}[15m]) > 2
+          labels:
+            severity: warning
+          annotations:
+            summary: "A pod restarted more than twice in 15 minutes"
+        - alert: InfraPlatformNoReadyPods
+          expr: kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}",deployment="{{ include "infra-platform.fullname" . }}"} < 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No ready pods"
+{{- end }}

@@ -41,3 +41,12 @@ logs/
 # Coverage
 htmlcov/
 .coverage
+
+# Terraform: your own settings and plans (commit .terraform.lock.hcl)
+backend.hcl
+*.tfplan
+tfplan
+
+# Python virtualenv
+.venv/
+.pytest_cache/

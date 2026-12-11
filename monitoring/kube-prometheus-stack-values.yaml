@@ -1,0 +1,26 @@
+# Values for the kube-prometheus-stack Helm chart (Prometheus Operator, Prometheus,
+# Alertmanager, Grafana, kube-state-metrics, node-exporter), sized for a small cluster.
+#   helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+#     -n monitoring --create-namespace -f monitoring/kube-prometheus-stack-values.yaml
+grafana:
+  adminPassword: change-me-now
+  defaultDashboardsTimezone: browser
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+
+prometheus:
+  prometheusSpec:
+    retention: 3d
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi

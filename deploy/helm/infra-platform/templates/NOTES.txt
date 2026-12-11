@@ -1,0 +1,11 @@
+infra-platform {{ .Values.image.tag }} is deployed to namespace {{ .Release.Namespace }}.
+
+Check it:
+  kubectl -n {{ .Release.Namespace }} get deploy,svc,hpa,pods -l app.kubernetes.io/instance={{ .Release.Name }}
+{{- if eq .Values.service.type "NodePort" }}
+  curl http://localhost:8080/health      # kind maps host 8080 to node port {{ .Values.service.nodePort }}
+{{- else if eq .Values.service.type "LoadBalancer" }}
+  kubectl -n {{ .Release.Namespace }} get svc {{ include "infra-platform.fullname" . }} -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+{{- else }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "infra-platform.fullname" . }} 8080:{{ .Values.service.port }}
+{{- end }}

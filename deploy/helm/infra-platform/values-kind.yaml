@@ -1,0 +1,17 @@
+# Local kind cluster: image loaded with `kind load`, reachable at http://localhost:8080
+image:
+  repository: infra-platform
+  tag: dev
+  pullPolicy: Never
+
+environment: kind
+
+service:
+  type: NodePort
+  nodePort: 30080
+
+monitoring:
+  serviceMonitor:
+    enabled: true
+  prometheusRule:
+    enabled: true

@@ -1,0 +1,26 @@
+# Checkov configuration: findings this project accepts on purpose, each with a reason.
+
+skip-check:
+  # The public API endpoint is limited to cluster_admin_cidrs (your IP). A private-only
+  # endpoint would need a VPN or bastion just to run kubectl in a lab.
+  - CKV_AWS_39
+  # Retention is a variable (cluster_log_retention_days, 30 by default): EKS audit logs are
+  # large, and a year of them costs more than the whole lab.
+  - CKV_AWS_338
+  # Logs use the CloudWatch Logs default encryption; a customer-managed key adds a key policy to maintain.
+  - CKV_AWS_158
+  # Takes the first az_count zones of a sorted list; new zones sort after existing ones.
+  - CKV_AWS_394
+  # Flow logs are left out to keep the lab small; the three-tier repo shows them.
+  - CKV2_AWS_11
+  # public_access_cidrs comes from cluster_admin_cidrs, a required variable with no default.
+  # Checkov cannot see its value; the README and the example set it to your own /32.
+  - CKV_AWS_38
+  # The version is a variable (kubernetes_version, default 1.36, in EKS standard support until
+  # August 2027). Checkov's built-in list of supported versions lags new EKS releases.
+  - CKV_AWS_339
+  # KMS key policies must grant the account root kms:* on "*" (the key itself) so IAM can
+  # manage the key; this is the AWS default key policy, written out explicitly.
+  - CKV_AWS_109
+  - CKV_AWS_111
+  - CKV_AWS_356

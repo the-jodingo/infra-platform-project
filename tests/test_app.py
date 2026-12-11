@@ -2,39 +2,82 @@
 
 import json
 import threading
-from http.server import HTTPServer
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
 
 import pytest
-from main import HealthHandler
+
+import main
+from main import AppHandler, Metrics
 
 
 @pytest.fixture(scope="module")
 def server():
-    srv = HTTPServer(("127.0.0.1", 0), HealthHandler)
-    t = threading.Thread(target=srv.serve_forever, daemon=True)
-    t.start()
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), AppHandler)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
     yield f"http://127.0.0.1:{srv.server_port}"
     srv.shutdown()
 
 
+def get(url):
+    with urllib.request.urlopen(url) as response:
+        return response.status, response.read().decode()
+
+
 def test_health(server):
-    import urllib.request
-    with urllib.request.urlopen(f"{server}/health") as r:
-        assert r.status == 200
-        body = json.loads(r.read())
-    assert body["status"] == "healthy"
+    status, body = get(f"{server}/health")
+    assert status == 200
+    assert json.loads(body)["status"] == "healthy"
 
 
 def test_root(server):
-    import urllib.request
-    with urllib.request.urlopen(f"{server}/") as r:
-        assert r.status == 200
-        assert b"running in" in r.read()
+    status, body = get(f"{server}/")
+    assert status == 200
+    assert "running in" in body
+
+
+def test_ready_until_shutdown(server):
+    status, _ = get(f"{server}/ready")
+    assert status == 200
+    main.SHUTTING_DOWN.set()
+    try:
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(f"{server}/ready")
+        assert exc.value.code == 503
+    finally:
+        main.SHUTTING_DOWN.clear()
 
 
 def test_unknown_path_404(server):
-    import urllib.error
-    import urllib.request
     with pytest.raises(urllib.error.HTTPError) as exc:
         urllib.request.urlopen(f"{server}/nope")
     assert exc.value.code == 404
+
+
+def test_metrics_count_requests(server):
+    get(f"{server}/health")
+    status, body = get(f"{server}/metrics")
+    assert status == 200
+    assert 'http_requests_total{method="GET",path="/health",status="200"}' in body
+    assert "# TYPE http_request_duration_seconds histogram" in body
+    assert 'app_info{version="' in body
+
+
+def test_unknown_paths_share_one_label():
+    metrics = Metrics()
+    metrics.observe("GET", "/wp-admin", 404, 0.001)
+    metrics.observe("GET", "/.env", 404, 0.001)
+    text = metrics.render()
+    assert 'path="other",status="404"} 2' in text
+    assert "wp-admin" not in text
+
+
+def test_histogram_buckets_are_cumulative():
+    metrics = Metrics()
+    metrics.observe("GET", "/", 200, 0.02)
+    text = metrics.render()
+    assert 'http_request_duration_seconds_bucket{path="/",le="0.01"} 0' in text
+    assert 'http_request_duration_seconds_bucket{path="/",le="0.025"} 1' in text
+    assert 'http_request_duration_seconds_bucket{path="/",le="+Inf"} 1' in text

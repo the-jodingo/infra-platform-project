@@ -1,0 +1,44 @@
+# Default values. Environment files (values-kind.yaml, values-eks.yaml) override these.
+
+replicaCount: 2
+
+image:
+  repository: infra-platform
+  tag: dev
+  pullPolicy: IfNotPresent
+
+environment: development
+
+service:
+  type: ClusterIP
+  port: 80
+  nodePort: null
+  annotations: {}
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 32Mi
+  limits:
+    cpu: 250m
+    memory: 64Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 60
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+monitoring:
+  # Needs the Prometheus Operator CRDs (installed by kube-prometheus-stack).
+  serviceMonitor:
+    enabled: false
+    interval: 15s
+    # Must match the kube-prometheus-stack release name so Prometheus selects it.
+    releaseLabel: monitoring
+  prometheusRule:
+    enabled: false

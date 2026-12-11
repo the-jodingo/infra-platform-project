@@ -1,0 +1,39 @@
+# Local observability stack: the service, Prometheus, and Grafana.
+#   docker compose up --build -d
+#   app:        http://localhost:8080
+#   Prometheus: http://localhost:9090  (Status -> Targets, Alerts)
+#   Grafana:    http://localhost:3000  (admin / admin; dashboard "infra-platform overview")
+services:
+  app:
+    build: .
+    environment:
+      ENVIRONMENT: local
+      APP_VERSION: compose
+    ports:
+      - "8080:8080"
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+    volumes:
+      - ./monitoring/metrics/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts/rules.yml:/etc/prometheus/rules.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - app
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus

@@ -1,78 +1,126 @@
-// Jenkins Pipeline
+// infra-platform CI/CD pipeline (GitOps)
+//
+//   lint + test -> Terraform checks -> image -> Trivy -> push to ECR
+//   -> commit the new tag to values-eks.yaml -> Argo CD rolls it out to EKS
+//
+// Jenkins setup (README, "Part E"):
+//   Plugins:      Pipeline, Git, Credentials Binding, AWS Credentials, JUnit, Timestamper, Workspace Cleanup
+//   Credentials:  'aws-ecr-push'  AWS credentials with the policy from `terraform output ci_push_policy_arn`
+//                                 (or run the agent on EC2 with an instance role that has it)
+//                 'github-push'   username + personal access token that can push to this repo
+//   Agent tools:  python3, docker, terraform, checkov, aws CLI v2
 
 pipeline {
     agent any
 
+    parameters {
+        string(name: 'ECR_REPOSITORY', defaultValue: '123456789012.dkr.ecr.us-east-1.amazonaws.com/infra-platform',
+               description: 'Output ecr_repository_url from Terraform')
+        string(name: 'AWS_REGION', defaultValue: 'us-east-1', description: 'Region of the ECR repository')
+        booleanParam(name: 'RELEASE', defaultValue: false,
+                     description: 'Push the image to ECR and commit the new tag so Argo CD deploys it')
+    }
+
     environment {
-        APP_NAME    = 'infra-platform'
-        DOCKER_REGISTRY = 'your-dockerhub-username' // 👈 update this
+        IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT ? env.GIT_COMMIT.substring(0, 7) : 'local'}"
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '20'))
     }
 
     stages {
-        stage('Checkout') {
-            steps {
-                checkout scm
-            }
-        }
-
-        // ✅ Fix #3: Lint before Test for faster feedback on simple errors
-        stage('Lint') {
+        stage('Lint and test') {
             steps {
                 sh '''
-                    python3 -m venv venv
-                    . venv/bin/activate
-                    pip install flake8
-                    flake8 app/ --max-line-length=120
-                '''
-            }
-        }
-
-        stage('Test') {
-            steps {
-                sh '''
-                    # ✅ Fix #1: Clean venv to avoid stale state
-                    rm -rf venv
-                    python3 -m venv venv
-                    . venv/bin/activate
-                    pip install -r app/sample-app/requirements.txt
-                    # ✅ Fix #2: Use python3 consistently, output JUnit XML
-                    python3 -m pytest tests/ -v --junitxml=test-results.xml
+                    python3 -m venv .venv
+                    . .venv/bin/activate
+                    pip install --quiet -r requirements-dev.txt
+                    flake8 app/ tests/ --max-line-length=120
+                    python -m pytest -v --junitxml=test-results.xml
                 '''
             }
             post {
                 always {
-                    // ✅ Fix #6: Publish test results to Jenkins UI
                     junit 'test-results.xml'
                 }
             }
         }
 
-        stage('Build') {
-            when { branch 'main' }
+        stage('Terraform checks') {
             steps {
-                // ✅ Fix #4 & #5: Tag image with registry prefix so push works
-                sh "docker build -t ${DOCKER_REGISTRY}/${APP_NAME}:${BUILD_NUMBER} ."
+                sh '''
+                    terraform -chdir=infrastructure fmt -check -recursive
+                    terraform -chdir=infrastructure init -backend=false -input=false
+                    terraform -chdir=infrastructure validate
+                    checkov -d infrastructure --framework terraform --config-file infrastructure/.checkov.yaml --compact --quiet
+                '''
             }
         }
 
-        stage('Push') {
-            when { branch 'main' }
+        stage('Build image') {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'docker-hub', passwordVariable: 'PASS', usernameVariable: 'USER')]) {
-                    sh "echo $PASS | docker login -u $USER --password-stdin"
-                    // ✅ Fix #5: Consistent image name with registry prefix
-                    sh "docker push ${DOCKER_REGISTRY}/${APP_NAME}:${BUILD_NUMBER}"
+                sh 'docker build -t "infra-platform:$IMAGE_TAG" .'
+            }
+        }
+
+        stage('Trivy scan') {
+            steps {
+                // Fails the build on any HIGH or CRITICAL vulnerability that has a fix available.
+                sh '''
+                    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image \
+                      --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress \
+                      "infra-platform:$IMAGE_TAG"
+                '''
+            }
+        }
+
+        stage('Push to ECR') {
+            when { expression { params.RELEASE } }
+            steps {
+                withCredentials([[$class: 'AmazonWebServicesCredentialsBinding', credentialsId: 'aws-ecr-push']]) {
+                    sh '''
+                        REGISTRY="${ECR_REPOSITORY%%/*}"
+                        aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
+                        docker tag "infra-platform:$IMAGE_TAG" "$ECR_REPOSITORY:$IMAGE_TAG"
+                        docker push "$ECR_REPOSITORY:$IMAGE_TAG"
+                    '''
+                }
+            }
+        }
+
+        stage('Update GitOps manifest') {
+            when { expression { params.RELEASE } }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'github-push', usernameVariable: 'GIT_USER', passwordVariable: 'GIT_TOKEN')]) {
+                    sh '''
+                        FILE=deploy/helm/infra-platform/values-eks.yaml
+                        sed -i.bak -E "s|^(  repository: ).*|\\1$ECR_REPOSITORY|; s|^(  tag: ).*|\\1\\"$IMAGE_TAG\\"|" "$FILE"
+                        rm -f "$FILE.bak"
+                        git config user.name "Jenkins"
+                        git config user.email "jenkins@localhost"
+                        git add "$FILE"
+                        git commit -m "Release infra-platform $IMAGE_TAG"
+                        git push "https://$GIT_USER:$GIT_TOKEN@github.com/the-jodingo/infra-platform-project.git" HEAD:master
+                    '''
                 }
             }
         }
     }
 
     post {
+        success {
+            script {
+                if (params.RELEASE) {
+                    echo "Released ${env.IMAGE_TAG}. Argo CD syncs it within about 3 minutes: argocd app get infra-platform"
+                }
+            }
+        }
         always {
             cleanWs()
-        }
-        failure {
-            echo 'Pipeline failed!'
         }
     }
 }

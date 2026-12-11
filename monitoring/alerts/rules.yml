@@ -1,21 +1,35 @@
-# Alert Rules for infra-platform
-
+# Alert rules for infra-platform (Prometheus rule file format).
+# The Helm chart ships the same rules as a PrometheusRule for Kubernetes.
 groups:
-  - name: infra-platform-alerts
+  - name: infra-platform
     rules:
-      - alert: HighErrorRate
-        expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.1
-        for: 5m
-        labels:
-          severity: critical
-        annotations:
-          summary: "High error rate detected"
-          description: "Error rate is {{ $value }}%"
-
-      - alert: ServiceDown
+      - alert: InfraPlatformDown
         expr: up{job="infra-platform"} == 0
         for: 1m
         labels:
           severity: critical
         annotations:
-          summary: "infra-platform is down"
+          summary: "infra-platform is not answering scrapes"
+          description: "Prometheus could not scrape {{ $labels.instance }} for 1 minute."
+
+      - alert: InfraPlatformHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="infra-platform",status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_requests_total{job="infra-platform"}[5m])), 1e-9) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% of requests fail"
+          description: "5xx ratio is {{ $value | humanizePercentage }} over the last 5 minutes."
+
+      - alert: InfraPlatformSlowResponses
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="infra-platform"}[5m]))) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 latency above 500 ms"
+          description: "p95 latency is {{ $value | humanizeDuration }}."

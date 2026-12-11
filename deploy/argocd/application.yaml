@@ -1,0 +1,28 @@
+# Argo CD Application: keeps the EKS cluster in sync with this repo.
+# A commit that changes the chart or values-eks.yaml (for example, a new
+# image tag from the Jenkins pipeline) is rolled out automatically.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: infra-platform
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/the-jodingo/infra-platform-project.git
+    targetRevision: master
+    path: deploy/helm/infra-platform
+    helm:
+      releaseName: infra-platform
+      valueFiles:
+        - values.yaml
+        - values-eks.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: infra-platform
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

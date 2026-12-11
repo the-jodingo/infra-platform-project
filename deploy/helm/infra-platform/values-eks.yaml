@@ -1,0 +1,19 @@
+# Amazon EKS. The Jenkins pipeline updates image.tag on every release;
+# Argo CD sees the commit and rolls the change out.
+image:
+  repository: 123456789012.dkr.ecr.us-east-1.amazonaws.com/infra-platform
+  tag: dev
+  pullPolicy: IfNotPresent
+
+environment: eks
+
+service:
+  type: LoadBalancer
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: nlb
+
+monitoring:
+  serviceMonitor:
+    enabled: true
+  prometheusRule:
+    enabled: true

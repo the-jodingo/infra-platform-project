@@ -1,0 +1,6 @@
+apiVersion: v2
+name: infra-platform
+description: The infra-platform sample service with probes, autoscaling, and Prometheus monitoring
+type: application
+version: 0.1.0
+appVersion: "dev"
