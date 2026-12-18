@@ -29,6 +29,15 @@ autoscaling:
   maxReplicas: 6
   targetCPUUtilizationPercentage: 60
 
+# Graceful shutdown. When a pod is deleted, Kubernetes removes it from the Service
+# endpoints, but kube-proxy and the load balancer take a few seconds to stop sending
+# it traffic. The preStop sleep keeps the pod serving during that window; only then
+# does it get SIGTERM, finish its in-flight requests, and exit.
+shutdown:
+  preStopSleepSeconds: 10
+  # Must cover the preStop sleep plus the time to finish in-flight requests.
+  terminationGracePeriodSeconds: 30
+
 podDisruptionBudget:
   enabled: true
   minAvailable: 1
