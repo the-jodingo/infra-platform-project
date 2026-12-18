@@ -23,7 +23,7 @@ spec:
         {{- include "infra-platform.labels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
-      terminationGracePeriodSeconds: 20
+      terminationGracePeriodSeconds: {{ .Values.shutdown.terminationGracePeriodSeconds }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -55,6 +55,11 @@ spec:
               path: /ready
               port: http
             periodSeconds: 5
+          lifecycle:
+            preStop:
+              # Built-in sleep action (Kubernetes 1.34+), so the image needs no shell.
+              sleep:
+                seconds: {{ .Values.shutdown.preStopSleepSeconds }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           securityContext:

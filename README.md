@@ -1,5 +1,7 @@
 # Infra Platform Project
 
+[![CI](https://github.com/the-jodingo/infra-platform-project/actions/workflows/ci.yml/badge.svg)](https://github.com/the-jodingo/infra-platform-project/actions/workflows/ci.yml)
+
 A small Python service delivered the way platform teams run production
 workloads: Terraform builds the AWS network, an EKS cluster, and an ECR
 repository; Jenkins tests, scans, and publishes the image; Argo CD deploys it
@@ -13,9 +15,10 @@ spend anything on AWS (Part D).
 | Service | Python 3.12, standard library only: `/`, `/health`, `/ready`, `/metrics` |
 | Container | Non-root image, read-only filesystem, health check |
 | Infrastructure | Terraform: VPC (public and private subnets, NAT), EKS 1.36 with a managed node group, ECR, KMS |
-| CI | Jenkins: flake8, pytest, Terraform fmt/validate, Checkov, Trivy, push to ECR |
+| CI | GitHub Actions on every push and pull request: flake8, pytest, Terraform fmt/validate, Checkov, Helm lint + kubeconform, Trivy |
+| Release | Jenkins: the same checks, then push to ECR and commit the new image tag |
 | CD | GitOps with Argo CD: the pipeline commits the new image tag; Argo CD syncs it |
-| Kubernetes | Helm chart: probes, resource limits, HPA, PodDisruptionBudget, zero-downtime rolling updates |
+| Kubernetes | Helm chart: probes, resource limits, HPA, PodDisruptionBudget, preStop drain, zero-downtime rolling updates |
 | Observability | Prometheus metrics, ServiceMonitor, alert rules, Grafana dashboard |
 
 ## Architecture
@@ -102,7 +105,8 @@ sequenceDiagram
 ├── tests/test_app.py               # pytest: endpoints, readiness, metrics format
 ├── Dockerfile                      # non-root, numeric UID, health check
 ├── docker-compose.yml              # app + Prometheus + Grafana on your laptop
-├── ci/Jenkinsfile                  # CI/CD pipeline
+├── .github/workflows/ci.yml        # public CI checks on every push and pull request
+├── ci/Jenkinsfile                  # release pipeline: checks, push to ECR, GitOps commit
 ├── infrastructure/                 # Terraform: VPC, EKS, node group, ECR, KMS, CI push policy
 │   └── modules/networking/
 ├── deploy/
@@ -386,11 +390,16 @@ That is roughly $0.27 per hour, or $6 to $7 per day. Parts A to C cost nothing.
   credentials. It only pushes an image and commits a tag; Argo CD, running
   inside the cluster, pulls the change. Git history is the deploy log, and a
   rollback is a `git revert`.
-- **Readiness and liveness are different checks.** `/ready` returns 503 while
-  the process shuts down, so Kubernetes stops sending traffic before the pod
-  exits. `/health` only says the process is alive.
+- **Readiness and liveness are different checks.** `/ready` returns 503 once
+  the process starts shutting down; `/health` only says the process is alive.
+- **A preStop sleep before SIGTERM.** When a pod is deleted, Kubernetes removes
+  it from the Service endpoints, but kube-proxy and the load balancer take a few
+  seconds to notice. Readiness alone does not cover this: the app would exit
+  while traffic is still on its way. The chart's 10-second `preStop` sleep keeps
+  the pod serving through that window; then SIGTERM arrives, the server finishes
+  its in-flight requests, and exits well inside the 30-second grace period.
 - **Zero-downtime updates.** `maxUnavailable: 0` and `maxSurge: 1`, readiness
-  gating, a PodDisruptionBudget, and graceful SIGTERM handling.
+  gating, a PodDisruptionBudget, a preStop drain, and graceful SIGTERM handling.
 - **Bounded metric labels.** Unknown paths share the label `other`, so a
   scanner hitting random URLs cannot create unlimited time series.
 - **Least privilege for CI.** The `ci_push` policy can push to one ECR
