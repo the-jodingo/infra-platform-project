@@ -10,6 +10,11 @@ from Git; Prometheus and Grafana watch it.
 You can run every part on your laptop for free (Parts A to C) before you
 spend anything on AWS (Part D).
 
+> **New to this stack?** Start with the
+> [Junior DevOps runbook (PDF)](docs/junior-runbook.pdf): every phase with the
+> why, the commands, what you should see, checkpoints, troubleshooting, a
+> one-page cheat sheet, and a definition of done.
+
 | Layer | Tools |
 |---|---|
 | Service | Python 3.12, standard library only: `/`, `/health`, `/ready`, `/metrics` |
@@ -115,6 +120,7 @@ sequenceDiagram
 │   └── kind/kind-config.yaml
 ├── monitoring/                     # Prometheus config, alert rules, Grafana dashboard and provisioning
 ├── scripts/                        # setup.sh, deploy-kind.sh
+├── docs/junior-runbook.pdf         # step-by-step runbook and cheat sheet for junior engineers
 ├── docs/postmortem-template.md
 ├── SECURITY.md                     # the controls this repo implements, and known gaps
 └── Makefile                        # make help
