@@ -10,7 +10,7 @@ services:
       ENVIRONMENT: local
       APP_VERSION: compose
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
   prometheus:
     image: prom/prometheus:v3.5.0
@@ -20,7 +20,7 @@ services:
       - ./monitoring/metrics/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/alerts/rules.yml:/etc/prometheus/rules.yml:ro
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     depends_on:
       - app
 
@@ -34,6 +34,6 @@ services:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - prometheus
