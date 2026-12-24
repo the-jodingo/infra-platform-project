@@ -23,6 +23,16 @@ spec:
         {{- include "infra-platform.labels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
+      # Prefer different nodes and zones, so losing one does not take every pod with it.
+      topologySpreadConstraints:
+        {{- range list "kubernetes.io/hostname" "topology.kubernetes.io/zone" }}
+        - maxSkew: 1
+          topologyKey: {{ . }}
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "infra-platform.selectorLabels" $ | nindent 14 }}
+        {{- end }}
       terminationGracePeriodSeconds: {{ .Values.shutdown.terminationGracePeriodSeconds }}
       securityContext:
         runAsNonRoot: true
