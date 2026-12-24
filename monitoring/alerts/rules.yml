@@ -1,5 +1,6 @@
 # Alert rules for infra-platform (Prometheus rule file format).
-# The Helm chart ships the same rules as a PrometheusRule for Kubernetes.
+# The Helm chart ships the error-rate and latency rules as a PrometheusRule, and
+# replaces InfraPlatformDown with rules for pod restarts and ready pods.
 groups:
   - name: infra-platform
     rules:
