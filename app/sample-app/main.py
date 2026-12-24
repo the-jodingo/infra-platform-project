@@ -102,21 +102,22 @@ class AppHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         started = time.perf_counter()
-        if self.path == "/health":
+        path = self.path.split("?", 1)[0]
+        if path == "/health":
             status = self._send(200, json.dumps({"status": "healthy", "service": "infra-platform"}),
                                 "application/json")
-        elif self.path == "/ready":
+        elif path == "/ready":
             if SHUTTING_DOWN.is_set():
                 status = self._send(503, json.dumps({"status": "shutting down"}), "application/json")
             else:
                 status = self._send(200, json.dumps({"status": "ready"}), "application/json")
-        elif self.path == "/metrics":
+        elif path == "/metrics":
             status = self._send(200, METRICS.render(), "text/plain; version=0.0.4")
-        elif self.path == "/":
+        elif path == "/":
             status = self._send(200, f"infra-platform {VERSION} running in {ENV}\n", "text/plain")
         else:
             status = self._send(404, "not found\n", "text/plain")
-        METRICS.observe("GET", self.path, status, time.perf_counter() - started)
+        METRICS.observe("GET", path, status, time.perf_counter() - started)
 
     def log_message(self, fmt, *args):
         # One JSON line per request, easy to search in CloudWatch or Loki.

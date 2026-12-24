@@ -56,6 +56,12 @@ def test_unknown_path_404(server):
     assert exc.value.code == 404
 
 
+def test_query_string_does_not_change_the_route(server):
+    status, _ = get(f"{server}/health?source=nlb")
+    assert status == 200
+    assert get(f"{server}/?utm_source=x")[0] == 200
+
+
 def test_metrics_count_requests(server):
     get(f"{server}/health")
     status, body = get(f"{server}/metrics")
