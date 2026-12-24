@@ -104,7 +104,9 @@ pipeline {
                         git config user.email "jenkins@localhost"
                         git add "$FILE"
                         git commit -m "Release infra-platform $IMAGE_TAG"
-                        git push "https://$GIT_USER:$GIT_TOKEN@github.com/the-jodingo/infra-platform-project.git" HEAD:master
+                        # The token goes through a credential helper, so it never shows up in the process list or in an error message.
+                        git -c credential.helper= -c credential.helper='!f() { echo "username=$GIT_USER"; echo "password=$GIT_TOKEN"; }; f' \\
+                          push https://github.com/the-jodingo/infra-platform-project.git HEAD:master
                     '''
                 }
             }
