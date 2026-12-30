@@ -13,7 +13,7 @@ for tool in docker kind kubectl helm; do
   command -v "$tool" >/dev/null 2>&1 || { echo "ERROR: $tool is not installed." >&2; exit 1; }
 done
 
-if ! kind get clusters | grep -qx "$CLUSTER"; then
+if ! grep -qx "$CLUSTER" <<<"$(kind get clusters)"; then
   echo ">> Creating kind cluster '$CLUSTER'"
   kind create cluster --name "$CLUSTER" --config deploy/kind/kind-config.yaml
 fi
