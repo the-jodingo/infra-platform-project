@@ -21,7 +21,7 @@ concurrency:
 
 env:
   TERRAFORM_VERSION: "1.17.3"
-  CHECKOV_VERSION: "3.4.15"
+  CHECKOV_VERSION: "3.4.20"
   HELM_VERSION: "v4.3.3"
   KUBECONFORM_VERSION: "v0.8.0"
   TRIVY_IMAGE: "ghcr.io/aquasecurity/trivy:0.77.0"
