@@ -292,7 +292,7 @@ and `tag` to `"v1"`. Commit and push. Argo CD deploys whatever this file says.
 **D5. Install metrics-server and the monitoring stack.**
 
 ```bash
-kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.8.1/components.yaml
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.2/components.yaml
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
   -n monitoring --create-namespace -f monitoring/kube-prometheus-stack-values.yaml
