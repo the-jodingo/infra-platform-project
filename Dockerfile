@@ -11,6 +11,9 @@ RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*
 
+# The service never uses pip, and pip brings its own copies of other packages, flaws included.
+RUN pip uninstall --yes --root-user-action=ignore pip
+
 # Numeric UID so Kubernetes can enforce runAsNonRoot.
 RUN groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
