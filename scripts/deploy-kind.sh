@@ -22,7 +22,7 @@ echo ">> Installing metrics-server (needed by the HPA)"
 kubectl apply -f "https://github.com/kubernetes-sigs/metrics-server/releases/download/${METRICS_SERVER_VERSION}/components.yaml"
 # kind uses self-signed kubelet certificates (lab only)
 kubectl patch -n kube-system deployment metrics-server --type=json \
-  -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]' || true
+  -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
 
 SET_MONITORING=(--set monitoring.serviceMonitor.enabled=false --set monitoring.prometheusRule.enabled=false)
 if [ "${1:-}" = "--monitoring" ]; then
