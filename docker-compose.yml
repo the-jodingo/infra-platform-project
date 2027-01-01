@@ -9,6 +9,10 @@ services:
     environment:
       ENVIRONMENT: local
       APP_VERSION: compose
+    # The same limits as in the Helm chart, so a problem with them shows up on a laptop first.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     ports:
       - "127.0.0.1:8080:8080"
 
