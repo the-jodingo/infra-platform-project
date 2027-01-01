@@ -1,6 +1,6 @@
 // infra-platform CI/CD pipeline (GitOps)
 //
-//   lint + test -> Terraform checks -> image -> Trivy -> push to ECR
+//   lint + test -> Terraform checks -> Helm checks -> image -> Trivy -> push to ECR
 //   -> commit the new tag to values-eks.yaml -> Argo CD rolls it out to EKS
 //
 // Jenkins setup (README, "Part E"):
@@ -8,7 +8,7 @@
 //   Credentials:  'aws-ecr-push'  AWS credentials with the policy from `terraform output ci_push_policy_arn`
 //                                 (or run the agent on EC2 with an instance role that has it)
 //                 'github-push'   username + personal access token that can push to this repo
-//   Agent tools:  python3, docker, terraform, checkov, aws CLI v2
+//   Agent tools:  python3, docker, terraform, checkov, helm, kubeconform, aws CLI v2
 
 pipeline {
     agent any
@@ -61,9 +61,15 @@ pipeline {
             }
         }
 
+        stage('Helm checks') {
+            steps {
+                sh 'make helm-check'
+            }
+        }
+
         stage('Build image') {
             steps {
-                sh 'docker build -t "infra-platform:$IMAGE_TAG" .'
+                sh 'docker build --pull -t "infra-platform:$IMAGE_TAG" .'
             }
         }
 
