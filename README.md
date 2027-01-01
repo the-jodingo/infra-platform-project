@@ -17,7 +17,7 @@ spend anything on AWS (Part D).
 
 | Layer | Tools |
 |---|---|
-| Service | Python 3.12, standard library only: `/`, `/health`, `/ready`, `/metrics` |
+| Service | Python 3.14, standard library only: `/`, `/health`, `/ready`, `/metrics` |
 | Container | Non-root image, read-only filesystem, health check |
 | Infrastructure | Terraform: VPC (public and private subnets, NAT), EKS 1.36 with a managed node group, ECR, KMS |
 | CI | GitHub Actions on every push and pull request: flake8, pytest, Terraform fmt/validate, Checkov, Helm lint + kubeconform, Trivy |
@@ -160,7 +160,7 @@ Stop it with `Ctrl+C`. The log shows a clean `shutdown` event.
 make lint test
 ```
 
-Expect 7 tests to pass.
+Every test should pass.
 
 ### Part B: See the metrics in Prometheus and Grafana (Docker)
 
