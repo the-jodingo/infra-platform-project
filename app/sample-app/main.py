@@ -89,7 +89,10 @@ SHUTTING_DOWN = threading.Event()
 
 
 class AppHandler(BaseHTTPRequestHandler):
+    # Each connection holds a thread. Without a limit, silent clients could use up all the memory.
+    timeout = 10
     server_version = "infra-platform"
+    sys_version = ""  # do not show the Python version
 
     def _send(self, status, body, content_type):
         data = body.encode("utf-8")

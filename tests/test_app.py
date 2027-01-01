@@ -1,6 +1,7 @@
 """Tests for the sample service."""
 
 import json
+import socket
 import threading
 import urllib.error
 import urllib.request
@@ -69,6 +70,17 @@ def test_metrics_count_requests(server):
     assert 'http_requests_total{method="GET",path="/health",status="200"}' in body
     assert "# TYPE http_request_duration_seconds histogram" in body
     assert 'app_info{version="' in body
+
+
+def test_silent_connection_is_closed(server, monkeypatch):
+    monkeypatch.setattr(AppHandler, "timeout", 0.2)
+    with socket.create_connection(server.removeprefix("http://").split(":"), timeout=5) as client:
+        assert client.recv(1) == b""  # empty: the server hung up
+
+
+def test_server_header_hides_the_python_version(server):
+    with urllib.request.urlopen(f"{server}/health") as response:
+        assert "Python" not in response.headers["Server"]
 
 
 def test_unknown_paths_share_one_label():
