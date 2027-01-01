@@ -131,10 +131,6 @@ class AppHandler(BaseHTTPRequestHandler):
                                 "status": args[1] if len(args) > 1 else "", "env": ENV}))
 
 
-# Kept for older imports in tests and docs.
-HealthHandler = AppHandler
-
-
 def main():
     server = ThreadingHTTPServer(("0.0.0.0", PORT), AppHandler)
 
