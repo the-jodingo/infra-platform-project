@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 CLUSTER=infra-platform
 NS=infra-platform
 IMAGE=infra-platform:dev
-METRICS_SERVER_VERSION=v0.8.1
+METRICS_SERVER_VERSION=v0.9.2
 
 for tool in docker kind kubectl helm; do
   command -v "$tool" >/dev/null 2>&1 || { echo "ERROR: $tool is not installed." >&2; exit 1; }
