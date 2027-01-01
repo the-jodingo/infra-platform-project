@@ -72,6 +72,13 @@ def test_metrics_count_requests(server):
     assert 'app_info{version="' in body
 
 
+def test_head_has_no_body(server):
+    with urllib.request.urlopen(urllib.request.Request(f"{server}/health", method="HEAD")) as response:
+        assert response.status == 200
+        assert response.read() == b""
+    assert 'http_requests_total{method="HEAD",path="/health",status="200"}' in get(f"{server}/metrics")[1]
+
+
 def test_silent_connection_is_closed(server, monkeypatch):
     monkeypatch.setattr(AppHandler, "timeout", 0.2)
     with socket.create_connection(server.removeprefix("http://").split(":"), timeout=5) as client:

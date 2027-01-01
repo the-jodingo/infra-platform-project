@@ -100,7 +100,8 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != "HEAD":
+            self.wfile.write(data)
         return status
 
     def do_GET(self):
@@ -120,7 +121,9 @@ class AppHandler(BaseHTTPRequestHandler):
             status = self._send(200, f"infra-platform {VERSION} running in {ENV}\n", "text/plain")
         else:
             status = self._send(404, "not found\n", "text/plain")
-        METRICS.observe("GET", path, status, time.perf_counter() - started)
+        METRICS.observe(self.command, path, status, time.perf_counter() - started)
+
+    do_HEAD = do_GET
 
     def log_message(self, fmt, *args):
         # One JSON line per request, easy to search in CloudWatch or Loki.
