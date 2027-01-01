@@ -96,6 +96,11 @@ pipeline {
                     '''
                 }
             }
+            post {
+                always {
+                    sh 'docker logout "${ECR_REPOSITORY%%/*}"'
+                }
+            }
         }
 
         stage('Update GitOps manifest') {
