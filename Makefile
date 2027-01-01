@@ -1,6 +1,6 @@
 # infra-platform: run `make help`
 
-.PHONY: help setup run test lint image compose-up compose-down kind-up kind-down tf-check tf-plan check clean
+.PHONY: help setup run test lint image compose-up compose-down kind-up kind-down tf-check tf-plan helm-check check clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-13s %s\n", $$1, $$2}'
@@ -42,7 +42,15 @@ tf-plan: ## Plan against AWS (needs infrastructure/backend.hcl and terraform.tfv
 	terraform -chdir=infrastructure init -backend-config=backend.hcl
 	terraform -chdir=infrastructure plan -out=tfplan
 
-check: lint test tf-check ## Every local check
+helm-check: ## Lint the chart and check what it renders (needs helm and kubeconform)
+	@set -e; for env in kind eks; do \
+	  helm lint deploy/helm/infra-platform -f deploy/helm/infra-platform/values-$$env.yaml --strict --quiet; \
+	  helm template infra-platform deploy/helm/infra-platform -n infra-platform -f deploy/helm/infra-platform/values-$$env.yaml \
+	    | kubeconform -strict -summary -schema-location default \
+	        -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'; \
+	done
+
+check: lint test tf-check helm-check ## Every local check
 
 clean: ## Remove caches
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
